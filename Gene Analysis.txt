@@ -1,0 +1,65 @@
+SELECT * FROM health.mirna_expression;
+alter table mirna_expression
+rename column `mature-miRNA` to mature_miRNA;
+
+-- 1 Do cancer tissues exhibit different overall miRNA expression patterns compared to normal tissues?
+select sample_type,round(avg(expression_value),2) as AverageExpression from mirna_expression
+group by sample_type;
+
+-- 2  Which mature miRNAs demonstrate the highest expression levels in cancer tissues and may play important roles in tumor biology?
+select mature_miRNA, round(avg(expression_value),2) CancerCellsHighestExpression from mirna_expression
+where sample_type = 'Cancer'
+group by mature_miRNA
+order by CancerCellsHighestExpression desc;
+
+-- 3 Which mature miRNAs demonstrate the highest expression levels in normal tissues?
+select mature_miRNA,round(avg(expression_value),2) as NormalCellsHighestExpression  from mirna_expression
+where sample_type = 'Normal'
+group by mature_miRNA,sample_type
+order by NormalCellsHighestExpression desc
+limit 20;
+
+-- 4 Which mature miRNAs exhibit the largest expression differences between cancer and normal tissues?
+select mature_miRNA,
+avg(case when sample_type = 'Cancer' Then expression_value End) as CancerAvg,
+avg(case when sample_type ='Normal' then expression_value end) as NormalAvg,
+round(avg(case when sample_type= 'Cancer' Then expression_value End) - 
+avg(case when sample_type ='Normal' then expression_value end),2) as ExpressionDifference
+from mirna_expression
+group by mature_miRNA
+order by abs(Expressiondifference) desc
+limit 20;
+
+-- 5 Identification of mature miRNAs exhibiting the greatest overexpression in cancer tissues relative to normal controls
+select mature_miRNA,
+avg(case when sample_type='Cancer' then expression_value end)as AvgCancer,
+avg(case when sample_type='Normal' then expression_value end) as AvgNormal,
+round(avg(case when sample_type='Cancer' then expression_value end)-
+avg(case when sample_type='Normal' then expression_value end),2) as Difference
+from mirna_expression
+group by mature_miRNA
+having Difference >0
+order by Difference desc
+limit 10;
+
+-- 6 Which miRNAs are most strongly upregulated in Normal tissues?
+select mature_miRNA,
+avg(case when sample_type='Cancer' then expression_value end) as AvgCancer,
+avg(case when sample_type='Normal' then expression_value end) as AvgNormal,
+round(avg(case when sample_type='Normal' then expression_value end)-
+avg(case when sample_type='Cancer' then expression_value end),2) as Difference
+from mirna_expression
+group by mature_miRNA
+having Difference >0
+order by Difference desc
+limit 10;
+
+
+-- 7 Which miRNAs rank highest in overall expression across all samples?
+select mature_miRNA,
+round(AVG(expression_value),2) as AvgExpVlue,
+dense_rank() over(order by avg( expression_value) desc) as ExpRank
+from mirna_expression
+group by mature_miRNA
+order by ExpRank desc
+limit 20 ;
